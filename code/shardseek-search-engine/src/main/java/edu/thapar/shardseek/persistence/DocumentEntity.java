@@ -4,7 +4,7 @@ import jakarta.persistence.*;
 import java.time.Instant;
 
 @Entity
-@Table(name = "documents")
+@Table(name = "documents", indexes = @Index(name = "documents_shard_idx", columnList = "shard_id"))
 public class DocumentEntity {
   @Id private String id;
 
@@ -21,15 +21,34 @@ public class DocumentEntity {
   @Column(nullable = false)
   private Instant createdAt;
 
+  @Column(nullable = false)
+  private int shardId;
+
+  @Column(nullable = false)
+  private int tokenCount;
+
+  @Lob
+  @Column(nullable = false)
+  private String embedding;
+
   protected DocumentEntity() {}
 
+  /** Compatibility constructor for legacy local records. */
+  public DocumentEntity(String id, String title, String content, String mediaType, Instant createdAt) {
+    this(id, title, content, mediaType, createdAt, 0, 0, "");
+  }
+
   public DocumentEntity(
-      String id, String title, String content, String mediaType, Instant createdAt) {
+      String id, String title, String content, String mediaType, Instant createdAt,
+      int shardId, int tokenCount, String embedding) {
     this.id = id;
     this.title = title;
     this.content = content;
     this.mediaType = mediaType;
     this.createdAt = createdAt;
+    this.shardId = shardId;
+    this.tokenCount = tokenCount;
+    this.embedding = embedding;
   }
 
   public String getId() {
@@ -51,4 +70,8 @@ public class DocumentEntity {
   public Instant getCreatedAt() {
     return createdAt;
   }
+
+  public int getShardId() { return shardId; }
+  public int getTokenCount() { return tokenCount; }
+  public String getEmbedding() { return embedding; }
 }
