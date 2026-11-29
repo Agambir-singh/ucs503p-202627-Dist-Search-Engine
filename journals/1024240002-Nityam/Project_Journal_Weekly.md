@@ -94,3 +94,19 @@ Keeping the architecture and documentation in sync helps avoid confusion as the 
 - Corrected the activity diagram so it accurately reflects the workflow of the system.
 - Explored Docker for deploying the shards in isolated, reproducible environments.
 
+
+## Week 9 — Test Case Verification and Diagram Updates
+
+- Explored different test cases to verify the functionality and expected behaviour of the system.
+- Reviewed and verified the identified test cases against the project requirements.
+- Uploaded the missing DFD draw.io file to complete the project documentation.
+- Made final changes to the Collaboration Diagram to accurately represent interactions between system components.
+- Reviewed the updated diagrams to ensure consistency with the overall system design.
+
+## Week 10 — UML Review, Live Demonstration and Final Report
+
+- Reviewed all UML diagrams for correctness and consistency with the system architecture.
+- Made necessary corrections and refinements to the diagrams.
+- Checked the live project demonstration to verify the functionality of implemented features.
+- Collaborated with group members to prepare the Final Project Report, covering architecture, implementation, and testing.
+- Organized and reviewed the final documentation before submission.
