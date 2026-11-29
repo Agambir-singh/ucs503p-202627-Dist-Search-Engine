@@ -9,6 +9,8 @@ spring:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/shardseek}
     username: ${SPRING_DATASOURCE_USERNAME:shardseek}
     password: ${SPRING_DATASOURCE_PASSWORD:shardseek}
+    hikari:
+      maximum-pool-size: ${SPRING_DATASOURCE_HIKARI_MAX_POOL_SIZE:5}
   jpa:
     hibernate:
       ddl-auto: update
@@ -22,8 +24,11 @@ spring:
     port: ${SPRING_RABBITMQ_PORT:5672}
     username: ${SPRING_RABBITMQ_USERNAME:guest}
     password: ${SPRING_RABBITMQ_PASSWORD:guest}
+    listener:
+      simple:
+        auto-startup: ${SHARDSEEK_QUEUE_ENABLED:false}
 server:
-  port: 8080
+  port: ${PORT:8080}
 shardseek:
   role: ${SHARDSEEK_ROLE:standalone}
   shard-id: ${SHARDSEEK_SHARD_ID:0}

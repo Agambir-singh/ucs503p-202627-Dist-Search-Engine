@@ -4,13 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#0b1020" />
-  <meta name="description" content="Distributed Search Engine — scalable search with sharded inverted indexes and hybrid ranking." />
-  <title>Distributed Search Engine | ShardSeek</title>
+  <meta name="description" content="ShardSeek — Distributed document search engine with PostgreSQL inverted index, BM25, and ONNX neural semantic ranking." />
+  <title>ShardSeek | Distributed Hybrid Search Engine</title>
   <style>
     :root{--bg:#080d19;--panel:#111a2d;--panel2:#0d1526;--text:#edf3ff;--muted:#a7b4cc;--accent:#70e1c1;--blue:#7aa7ff;--border:#25334d}
     *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-    a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}.wrap{max-width:1100px;margin:auto;padding:0 24px}
-    nav{display:flex;justify-content:space-between;align-items:center;padding:22px 0;border-bottom:1px solid #ffffff14}.brand{font-weight:800;letter-spacing:.3px}.navlinks{display:flex;gap:22px;font-size:14px;color:var(--muted)}
+    a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.9em;color:#d6e4ff;background:#ffffff0d;padding:1px 5px;border-radius:5px}.wrap{max-width:1100px;margin:auto;padding:0 24px}
+    nav{display:flex;justify-content:space-between;align-items:center;padding:22px 0;border-bottom:1px solid #ffffff14;gap:16px;flex-wrap:wrap}.brand{font-weight:800;letter-spacing:.3px}.navlinks{display:flex;gap:22px;font-size:14px;color:var(--muted);align-items:center;flex-wrap:wrap}
     .hero{padding:92px 0 72px;display:grid;grid-template-columns:1.25fr .75fr;gap:42px;align-items:center}.eyebrow{color:var(--accent);font-weight:700;text-transform:uppercase;letter-spacing:2px;font-size:12px}
     h1{font-size:clamp(42px,6vw,72px);line-height:1.04;letter-spacing:-2.8px;margin:18px 0}h1 span{color:var(--accent)}.lead{font-size:19px;color:var(--muted);max-width:660px}
     .actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}.btn{display:inline-block;padding:12px 18px;border-radius:10px;border:1px solid var(--border);font-weight:700}.primary{background:var(--accent);color:#062018;border-color:var(--accent)}.secondary{background:#ffffff08;color:var(--text)}
@@ -19,9 +19,9 @@
     .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.card{background:var(--panel);border:1px solid var(--border);border-radius:15px;padding:22px}.card h3{margin:8px 0;font-size:18px}.card p{color:var(--muted);font-size:14px;margin:0}.icon{font-size:23px}
     .architecture{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;align-items:stretch;position:relative}.node{background:#101827;border:1px solid #35445c;border-radius:8px;padding:20px 14px;text-align:center;font-size:13px;position:relative}.node:not(:last-child)::after{content:'→';position:absolute;right:-17px;top:50%;transform:translateY(-50%);color:#8b9bb5;font-size:18px;z-index:2}.node strong{display:block;color:var(--accent);font-size:14px;margin-bottom:8px}
     .tech{display:flex;flex-wrap:wrap;gap:9px}.pill{padding:7px 12px;border:1px solid var(--border);border-radius:999px;background:#ffffff06;color:#c9d7ef;font-size:13px}
-    .cta{background:#122844;border:1px solid #2d4566;border-radius:18px;padding:30px;display:flex;justify-content:space-between;align-items:center;gap:20px}.cta h2{margin-bottom:5px}.cta p{color:var(--muted);margin:0}
+    .cta{background:#122844;border:1px solid #2d4566;border-radius:18px;padding:30px;display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}.cta h2{margin-bottom:5px}.cta p{color:var(--muted);margin:0}.cta-actions{display:flex;gap:12px;flex-wrap:wrap}
     footer{padding:28px 0;color:#8291ac;font-size:13px;display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap}
-    @media(max-width:800px){.architecture{grid-template-columns:1fr;gap:10px}.node:not(:last-child)::after{content:'↓';right:auto;left:50%;top:auto;bottom:-17px;transform:translateX(-50%)}.hero{grid-template-columns:1fr;padding:65px 0}.grid{grid-template-columns:repeat(2,1fr)}.architecture{grid-template-columns:1fr}.navlinks{gap:12px}.navlinks a:nth-child(2){display:none}}
+    @media(max-width:800px){.architecture{grid-template-columns:1fr;gap:10px}.node:not(:last-child)::after{content:'↓';right:auto;left:50%;top:auto;bottom:-17px;transform:translateX(-50%)}.hero{grid-template-columns:1fr;padding:65px 0}.grid{grid-template-columns:repeat(2,1fr)}.navlinks{gap:12px}}
     @media(max-width:520px){.wrap{padding:0 17px}.grid{grid-template-columns:1fr}h1{letter-spacing:-1.5px}.navlinks{font-size:12px}.cta{align-items:flex-start;flex-direction:column}}
   </style>
 </head>
@@ -29,65 +29,92 @@
 <div class="wrap">
   <nav>
     <a class="brand" href="#">⌁ SHARDSEEK</a>
-    <div class="navlinks"><a href="#architecture">Architecture</a><a href="#features">Features</a><a href="#stack">Tech stack</a><a href="#project">Repository</a></div>
+    <div class="navlinks">
+      <a href="#features">Features</a>
+      <a href="#architecture">Pipeline</a>
+      <a href="#stack">Tech stack</a>
+      <a href="#project">Source</a>
+      <a href="https://shardseek.vercel.app/" target="_blank" rel="noopener">Live App ↗</a>
+    </div>
   </nav>
   <main>
     <section class="hero" style="border:0">
       <div>
-        <div class="eyebrow">Distributed Systems · Information Retrieval</div>
+        <div class="eyebrow">Java 21 · Spring Boot · ONNX Semantic Search</div>
         <h1>Search at scale.<br><span>Built to distribute.</span></h1>
-        <p class="lead">A scalable, production-oriented distributed search platform built with Java and Spring Boot. ShardSeek separates ingestion, indexing, query coordination, and ranking to support parallel retrieval and responsive search.</p>
+        <p class="lead">A distributed document search engine built with Java Spring Boot, PostgreSQL, Redis, RabbitMQ, and ONNX Runtime. ShardSeek combines BM25 keyword scoring with 384-dimensional <code>all-MiniLM-L6-v2</code> chunk embeddings for accurate hybrid retrieval.</p>
         <div class="actions">
-          <a class="btn primary" href="https://github.com/Agambir-singh/ucs503p-202627-Dist-Search-Engine" target="_blank" rel="noopener">Explore on GitHub ↗</a>
-          <a class="btn secondary" href="#architecture">View architecture ↓</a>
+          <a class="btn primary" href="https://shardseek.vercel.app/" target="_blank" rel="noopener">Open Live Search App ↗</a>
+          <a class="btn secondary" href="https://github.com/Agambir-singh/ucs503p-202627-Dist-Search-Engine" target="_blank" rel="noopener">Explore on GitHub ↗</a>
         </div>
       </div>
-      <div class="terminal" aria-label="Illustrative search workflow">
-        <div class="dots">● ● ● &nbsp; shardseek / query</div><br>
-        <span class="green">$</span> search "distributed systems"<br><br>
-        <span class="blue">→ coordinator</span> dispatch query<br>
-        <span class="blue">→ shard-01</span> retrieve candidates<br>
-        <span class="blue">→ shard-02</span> retrieve candidates<br>
-        <span class="blue">→ shard-03</span> retrieve candidates<br>
-        <span class="green">✓</span> merge + rank Top-K<br>
-        <span class="green">✓</span> return ranked results
+      <div class="terminal" aria-label="Illustrative hybrid search workflow">
+        <div class="dots">● ● ● &nbsp; shardseek / hybrid-search</div><br>
+        <span class="green">$</span> search "bharat"<br><br>
+        <span class="blue">→ redis</span> cache miss<br>
+        <span class="blue">→ coordinator</span> fan-out (shard-0..3)<br>
+        <span class="blue">→ embedder</span> all-MiniLM-L6-v2 (384d)<br>
+        <span class="green">✓</span> hybrid rank (0.72 BM25 + 0.28 cos)<br>
+        <span class="green">✓</span> match: history_of_india.txt
       </div>
     </section>
 
     <section id="features">
-      <div class="section-head"><div class="eyebrow">Capabilities</div><h2>Designed around search fundamentals</h2><p>Independent components work together to make retrieval parallel, ranking relevance-aware, and repeated queries efficient.</p></div>
+      <div class="section-head"><div class="eyebrow">Capabilities</div><h2>Built around real search fundamentals</h2><p>Every stage from UTF-8 ingestion and inverted indexing to neural chunk embeddings and query caching works end to end.</p></div>
       <div class="grid">
-        <article class="card"><div class="icon">🧩</div><h3>Sharded indexing</h3><p>Distribute index data across independent search shards for parallel query execution and horizontal scaling.</p></article>
-        <article class="card"><div class="icon">⚡</div><h3>Concurrent retrieval</h3><p>The coordinator fans queries out to shards and gathers candidates concurrently.</p></article>
-        <article class="card"><div class="icon">🏆</div><h3>Top-K aggregation</h3><p>Merge shard-level results and return a ranked set of the most relevant documents.</p></article>
-        <article class="card"><div class="icon">🎯</div><h3>Hybrid ranking</h3><p>Combine BM25 keyword scoring with vector similarity for lexical and semantic relevance.</p></article>
-        <article class="card"><div class="icon">🗂️</div><h3>Inverted index</h3><p>Normalize and tokenize documents, then map terms to documents for efficient lookup.</p></article>
-        <article class="card"><div class="icon">🚀</div><h3>Query caching</h3><p>Redis caching helps reduce repeated query processing and improve responsiveness.</p></article>
+        <article class="card"><div class="icon">🧩</div><h3>4-Shard Fan-Out</h3><p>Assigns documents across 4 logical partitions (<code>shard-0</code>–<code>shard-3</code>) and queries them concurrently via <code>/api/internal/search</code>.</p></article>
+        <article class="card"><div class="icon">🎯</div><h3>Hybrid Neural Ranking</h3><p>Combines BM25 (<code>k1=1.5</code>, <code>b=0.75</code>) with 384-d <code>all-MiniLM-L6-v2</code> chunk cosine similarity so conceptual matches succeed and gibberish returns empty.</p></article>
+        <article class="card"><div class="icon">🗂️</div><h3>PostgreSQL Inverted Index</h3><p>Persists UTF-8 documents and normalized term-frequency postings (<code>document_terms</code>) synchronously with startup index recovery.</p></article>
+        <article class="card"><div class="icon">🚀</div><h3>Redis TTL Caching</h3><p>Caches serialized Top-K search responses with a 300s default TTL and automatically invalidates keys when new files are ingested.</p></article>
+        <article class="card"><div class="icon">📨</div><h3>RabbitMQ Notifications</h3><p>Publishes idempotent <code>document.indexed</code> events over the <code>shardseek.documents</code> topic exchange to durable per-shard queues.</p></article>
+        <article class="card"><div class="icon">🖥️</div><h3>Interactive Web UI</h3><p>Drag-and-drop UTF-8 file uploads, live latency and document counters, matched-term highlights, snippets, and full document viewer.</p></article>
       </div>
     </section>
 
     <section id="architecture">
-      <div class="section-head"><div class="eyebrow">System overview</div><h2>From documents to ranked results</h2><p>A service-oriented flow keeps ingestion, retrieval, and ranking responsibilities separate.</p></div>
-      <div class="architecture" aria-label="Search architecture flow">
-        <div class="node"><strong>Document Input</strong>Text documents<br>and metadata</div>
-        <div class="node"><strong>Indexer</strong>Tokenization<br>and inverted index</div>
-        <div class="node"><strong>Index Shards</strong>Distributed index<br>partitions</div>
-        <div class="node"><strong>Query Coordinator</strong>Parallel fan-out<br>and result merge</div>
-        <div class="node"><strong>Ranked Results</strong>BM25 + vector<br>Top-K output</div>
+      <div class="section-head"><div class="eyebrow">Pipeline Overview</div><h2>From documents to hybrid Top-K results</h2><p>Synchronous indexing guarantees immediate searchability while keeping neural inference, caching, and shard retrieval decoupled.</p></div>
+      <div class="architecture" aria-label="Search pipeline flow">
+        <div class="node"><strong>UTF-8 Ingestion</strong>Tokenization &amp;<br>stop-word removal</div>
+        <div class="node"><strong>ONNX Embedder</strong><code>all-MiniLM-L6-v2</code><br>160-word chunks</div>
+        <div class="node"><strong>PostgreSQL</strong><code>documents</code> &amp;<br><code>document_terms</code></div>
+        <div class="node"><strong>Coordinator</strong>Redis cache &amp;<br>parallel shard fan-out</div>
+        <div class="node"><strong>Hybrid Top-K</strong>0.72 BM25 +<br>0.28 cosine merge</div>
       </div>
-      <p style="color:var(--muted);font-size:14px;margin-top:15px">Query API · Redis query cache · PostgreSQL persistence</p>
+      <p style="color:var(--muted);font-size:14px;margin-top:15px">PostgreSQL 16 / Neon · Redis 7 / Upstash · RabbitMQ · ONNX Runtime · Docker Compose &amp; Vercel Services</p>
     </section>
 
     <section id="stack">
-      <div class="section-head"><div class="eyebrow">Technology</div><h2>Tools powering the platform</h2><p>Technologies described in the project repository.</p></div>
-      <div class="tech"><span class="pill">Java</span><span class="pill">Spring Boot</span><span class="pill">Distributed indexing</span><span class="pill">BM25</span><span class="pill">Vector embeddings</span><span class="pill">Redis</span><span class="pill">PostgreSQL</span></div>
+      <div class="section-head"><div class="eyebrow">Technology</div><h2>Tools powering the platform</h2><p>Core technologies running in the local Docker Compose stack and cloud deployment.</p></div>
+      <div class="tech">
+        <span class="pill">Java 21</span>
+        <span class="pill">Spring Boot 3.4</span>
+        <span class="pill">PostgreSQL 16</span>
+        <span class="pill">Redis 7</span>
+        <span class="pill">RabbitMQ</span>
+        <span class="pill">Python + FastAPI</span>
+        <span class="pill">ONNX Runtime</span>
+        <span class="pill">all-MiniLM-L6-v2</span>
+        <span class="pill">BM25</span>
+        <span class="pill">Docker Compose</span>
+        <span class="pill">Vercel Services</span>
+        <span class="pill">Neon &amp; Upstash</span>
+      </div>
     </section>
 
     <section id="project">
-      <div class="cta"><div><h2>Explore the source code</h2><p>Read the README, browse implementation, and follow project progress.</p></div><a class="btn primary" href="https://github.com/Agambir-singh/ucs503p-202627-Dist-Search-Engine" target="_blank" rel="noopener">Open repository ↗</a></div>
+      <div class="cta">
+        <div>
+          <h2>Try ShardSeek or inspect the code</h2>
+          <p>Launch the deployed application on Vercel or follow the README to run all 4 shards locally with Docker Compose.</p>
+        </div>
+        <div class="cta-actions">
+          <a class="btn primary" href="https://shardseek.vercel.app/" target="_blank" rel="noopener">Open Live App ↗</a>
+          <a class="btn secondary" href="https://github.com/Agambir-singh/ucs503p-202627-Dist-Search-Engine" target="_blank" rel="noopener">Open Repository ↗</a>
+        </div>
+      </div>
     </section>
   </main>
-  <footer><span>© <span id="year"></span> ShardSeek · Distributed Search Engine</span><span>Built for learning, experimentation & scale.</span></footer>
+  <footer><span>© <span id="year"></span> ShardSeek · Distributed Search Engine</span><span>UCS503 Software Engineering Project · TIET</span></footer>
 </div>
 <script>document.getElementById('year').textContent=new Date().getFullYear();</script>
 </body>

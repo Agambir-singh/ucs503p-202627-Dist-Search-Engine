@@ -1,0 +1,26 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "coordinator": {
+      "runtime": "container",
+      "root": ".",
+      "entrypoint": "Dockerfile.vercel",
+      "bindings": [
+        {
+          "type": "service",
+          "service": "embedder",
+          "format": "url",
+          "env": "SHARDSEEK_EMBEDDING_URL"
+        }
+      ]
+    },
+    "embedder": {
+      "runtime": "container",
+      "root": "embedder/",
+      "entrypoint": "Dockerfile.vercel"
+    }
+  },
+  "rewrites": [
+    { "source": "/(.*)", "destination": { "service": "coordinator" } }
+  ]
+}
