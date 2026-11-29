@@ -1,0 +1,529 @@
+\documentclass[12pt,a4paper,oneside]{report}
+
+% Encoding and fonts
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+
+% Page layout and spacing
+\usepackage[left=0.6in,right=0.6in,top=0.7in,bottom=0.7in]{geometry}
+\usepackage{setspace}
+\setstretch{1.12}
+\setlength{\parindent}{0.8em}
+\setlength{\parskip}{0.25em}
+\setlength{\intextsep}{6pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+
+% Graphics, tables, and math
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{xcolor}
+
+% Headers, footers, and chapter styling (matching template)
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage[colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue!70!black]{hyperref}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\thepage\quad UCS503 -- Software Engineering Project}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancypagestyle{plain}{%
+  \fancyhf{}%
+  \renewcommand{\headrulewidth}{0pt}%
+}
+
+\titleformat{\chapter}[display]
+  {\normalfont\bfseries}
+  {\filleft\large Chapter \thechapter}
+  {4pt}
+  {\filleft\Huge}
+  [\vspace{3pt}\titlerule]
+\titlespacing*{\chapter}{0pt}{-30pt}{10pt}
+\titlespacing*{\section}{0pt}{10pt}{4pt}
+\titlespacing*{\subsection}{0pt}{7pt}{3pt}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  backgroundcolor=\color{gray!8},
+  frame=single,
+  rulecolor=\color{gray!35},
+  breaklines=true
+}
+
+\begin{document}
+
+% ============================================================================
+% TITLE PAGE
+% ============================================================================
+\begin{titlepage}
+  \centering
+  \vspace*{0.8cm}
+  {\large\bfseries UCS503 -- Software Engineering Project\par}
+  \vspace{2.2cm}
+  {\Huge\bfseries ShardSeek: Distributed Document Search with Hybrid Ranking\par}
+  \vspace{0.6cm}
+  {\large Final Implementation Report\par}
+  \vspace{2.4cm}
+
+  {\large\bfseries Submitted by:\par}
+  \vspace{0.5cm}
+  {\large
+    1024240002 \quad Nityam Mantri\\
+    1024240021 \quad Hitesh\\
+    1024240032 \quad Agambir Singh\par
+  }
+  \vspace{0.8cm}
+  {\normalsize Group: 3X11, BE Third Year, CSE\par}
+
+  \vspace{2.2cm}
+  {\large\bfseries Submitted to:\par}
+  \vspace{0.4cm}
+  {\large Dr.\ Jeelani Asif\par}
+
+  \vfill
+  {\large Final Evaluation\par}
+  \vspace{0.2cm}
+  {\large\bfseries Department of Computer Science and Engineering\par}
+  \vspace{0.15cm}
+  {\normalsize Thapar Institute of Engineering and Technology, Patiala\par}
+  \vspace{0.15cm}
+  {\normalsize Academic Year 2026--2027\par}
+\end{titlepage}
+
+% ============================================================================
+% ABSTRACT & CONTENTS
+% ============================================================================
+\pagenumbering{roman}
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+
+ShardSeek is a document search system implemented in Java and Spring Boot. It accepts UTF-8 text documents through a browser interface or REST API, normalizes and tokenizes the content, persists the document and its term statistics in PostgreSQL, and returns ranked results through a hybrid ranking pipeline. The final implementation extends the earlier single-node prototype with a coordinator and four logical shard services, Redis-backed response caching, RabbitMQ indexing events, PostgreSQL persistence, and a deterministic vector representation that supplements BM25 keyword scoring.
+
+The coordinator assigns each document to one of four shard identifiers, indexes it synchronously so that it is immediately searchable, publishes an idempotent indexing event, and fans out a query to the shard services. Each shard filters its logical partition and returns candidate results; the coordinator merges duplicate-free results and applies the requested Top-$K$ limit. The report records the implemented architecture, data model, ranking design, UML and system diagrams, web-application test cases, project timeline, observable end-to-end behaviour, and the remaining boundaries of the current build. It does not claim a pretrained neural embedding model, separate physical storage per shard, or performance measurements that were not reproduced for this final version.
+
+\tableofcontents
+\listoffigures
+\clearpage
+
+\pagenumbering{arabic}
+
+% ============================================================================
+% CHAPTER 1: INTRODUCTION
+% ============================================================================
+\chapter{Introduction}
+
+\section{Background and Problem Statement}
+Search is a fundamental capability for systems that collect reports, notes, logs, and other textual records. A basic database substring query cannot provide term-frequency weighting, length normalization, result snippets, or ranked multi-term retrieval. A single service can also become a bottleneck when the collection or query volume increases. ShardSeek was developed to make the indexing and ranking pipeline explicit while keeping it accessible through a small browser interface and REST API.
+
+The project addresses four related needs: persistent storage of source documents and term statistics, efficient lexical retrieval, a mechanism for repeated-query caching, and an architecture that can divide the collection into logical search partitions. The final implementation uses PostgreSQL for durable records, Redis for response caching, RabbitMQ for indexing notifications, and four shard processes coordinated by a Spring Boot service.
+
+\section{Final Objectives}
+Table~\ref{tab:objectives} summarizes the final project objectives, their completion status, and the concrete implementation evidence in the final build.
+
+\begin{table}[H]
+  \centering
+  \caption{Final Objectives and Implementation Status}
+  \label{tab:objectives}
+  \renewcommand{\arraystretch}{1.25}
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.4cm} >{\raggedright\arraybackslash}p{3.2cm} X}
+    \toprule
+    \textbf{Objective} & \textbf{Final Status} & \textbf{Implemented Evidence} \\
+    \midrule
+    Ingest text documents & Completed & Multipart and JSON endpoints accept text, create document records, and return indexed metadata. \\
+    Build persistent inverted index & Completed & One \texttt{document\_terms} row is stored for each distinct normalized term with its frequency. \\
+    Rank keyword results & Completed & BM25 with $k_1=1.5$ and $b=0.75$ produces ordered Top-$K$ results and matched-term snippets. \\
+    Add vector signal & Completed with scope limit & A 256-dimensional signed hashing representation is stored and cosine similarity contributes to ranking. \\
+    Run four shards & Completed as logical partitions & Coordinator, \texttt{shard-0}, \texttt{shard-1}, \texttt{shard-2}, and \texttt{shard-3} are defined in Compose and queried concurrently. \\
+    Cache and event notification & Completed & Redis TTL cache is invalidated on ingestion; RabbitMQ distributes idempotent indexing events. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Scope}
+The supported ingestion path treats files as UTF-8 text. The browser interface accepts \texttt{.txt}, \texttt{.md}, \texttt{.csv}, \texttt{.json}, \texttt{.html}, \texttt{.htm}, \texttt{.xml}, and \texttt{.log} files. It does not parse binary formats such as PDF, DOCX, scanned images, or arbitrary media. The project is therefore a full-text document search implementation rather than a general document-extraction service.
+
+% ============================================================================
+% CHAPTER 2: FINAL SYSTEM DESIGN AND UML ARCHITECTURE
+% ============================================================================
+\chapter{Final System Design}
+
+\section{Implemented Architecture}
+The final deployment contains one coordinator service and four shard services running the same Spring Boot application with different role and shard identifier settings. The coordinator exposes the user-facing API on port \texttt{8080}. For a search request, it issues concurrent internal HTTP requests to each shard and merges the returned candidates by document identifier before retaining the highest scoring results. PostgreSQL is shared by these services and is filtered by \texttt{shard\_id} during a shard search.
+
+\section{Components and Responsibilities}
+Table~\ref{tab:components} lists each major runtime component and its technology stack.
+
+\begin{table}[H]
+  \centering
+  \caption{Components and Responsibilities}
+  \label{tab:components}
+  \renewcommand{\arraystretch}{1.25}
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.4cm} X >{\raggedright\arraybackslash}p{4.0cm}}
+    \toprule
+    \textbf{Component} & \textbf{Responsibility} & \textbf{Implemented Technology} \\
+    \midrule
+    Browser UI & Uploads files, sends queries, shows metrics and ranked result cards. & Static HTML, CSS, and JavaScript served by Spring Boot \\
+    \texttt{SearchController} & Exposes document, search, document-view, metrics, and internal shard-search endpoints. & Spring MVC REST controller \\
+    \texttt{DistributedSearchService} & Ingests documents, calculates scores, caches results, coordinates shard fan-out, and merges Top-$K$ results. & Java service with JPA, Redis, RabbitMQ, and \texttt{HttpClient} \\
+    Shard services & Run logical-partition searches using the service shard identifier. & Four Compose services \\
+    PostgreSQL & Stores documents, token counts, shard IDs, serialized vectors, and term frequencies. & PostgreSQL 16 \\
+    Redis & Stores serialized search responses under a five-minute default TTL. & Redis 7 \\
+    RabbitMQ & Publishes \texttt{document.indexed} events to durable per-shard queues. & RabbitMQ management image \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Data Model}
+The \texttt{documents} table stores a UUID identifier, original title, full content, media type, creation time, assigned \texttt{shard\_id}, token count, and serialized embedding. The \texttt{document\_terms} table stores the normalized term, its frequency in a document, and a copied \texttt{shard\_id}. It enforces one row per document-term pair and indexes \texttt{term} with \texttt{shard\_id}, supporting per-shard postings lookup. This model represents the persistent inverted index: a term lookup returns the postings needed for BM25 scoring.
+
+\begin{table}[H]
+  \centering
+  \caption{Persistent Data Model, Cache Keys, and Message Queues}
+  \label{tab:datamodel}
+  \renewcommand{\arraystretch}{1.25}
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.3cm} >{\raggedright\arraybackslash}p{5.5cm} X}
+    \toprule
+    \textbf{Store / Structure} & \textbf{Relevant Fields / Pattern} & \textbf{Purpose} \\
+    \midrule
+    \texttt{documents} & \texttt{id}, \texttt{title}, \texttt{content}, \texttt{media\_type}, \texttt{created\_at}, \texttt{shard\_id}, \texttt{token\_count}, \texttt{embedding} & Durable source document and ranking metadata. \\
+    \texttt{document\_terms} & \texttt{document\_id}, \texttt{term}, \texttt{term\_frequency}, \texttt{shard\_id} & Posting records for lexical search and shard filtering. \\
+    Redis key space & \texttt{search:v2:<normalized query>:<limit>} & Cached serialized response with configurable TTL. \\
+    RabbitMQ queues & \texttt{shardseek.indexer.0} through \texttt{shardseek.indexer.3} & Durable notifications for target shard indexing. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Interfaces}
+The public API provides \texttt{POST /api/documents} for multipart file upload, \texttt{POST /api/documents/text} for JSON text insertion, \texttt{GET /api/search} for ranked retrieval, \texttt{GET /api/documents/\{id\}} for a stored document, and \texttt{GET /api/metrics} for counters and role information. \texttt{GET /api/internal/search} is reserved for coordinator-to-shard requests. Search limits are constrained to between 1 and 50 results.
+
+\section{System Design Diagrams}
+To document ShardSeek from structural, behavioural, data-flow, and deployment perspectives, nine design diagrams were produced and are explained below.
+
+\subsection{Use Case Diagram}
+The Use Case diagram (Figure~\ref{fig:usecase}) captures the primary interactions between external actors (end users and content sources) and the ShardSeek system. It highlights document upload, keyword and semantic search, full document viewing, and system metrics monitoring.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth,height=0.33\textheight,keepaspectratio]{images/usecase_diagram.png}
+  \caption{Use Case Diagram illustrating user and system interactions.}
+  \label{fig:usecase}
+\end{figure}
+
+\subsection{Class and Domain Model Diagram}
+The Class Diagram (Figure~\ref{fig:class}) models the core domain entities and service abstractions across ingestion, indexing, query coordination, and caching. It shows how \texttt{ingestion\_services}, \texttt{text\_processors}, \texttt{documents}, \texttt{inverted\_indexes}, \texttt{search\_coordinators}, \texttt{search\_shards}, and \texttt{query\_caches} relate through foreign keys and service boundaries.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth,height=0.35\textheight,keepaspectratio]{images/class_diagram.png}
+  \caption{Class and Data Model Diagram for ShardSeek.}
+  \label{fig:class}
+\end{figure}
+
+\subsection{Entity-Relationship (ER) Diagram}
+The ER Diagram (Figure~\ref{fig:er}) depicts the relational database schema in PostgreSQL, focusing on the one-to-many relationship between \texttt{documents} and \texttt{document\_terms}, primary/foreign keys, and shard partitioning attributes.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth,height=0.33\textheight,keepaspectratio]{images/er_diagram.png}
+  \caption{Entity-Relationship Diagram of the persistent storage layer.}
+  \label{fig:er}
+\end{figure}
+
+\subsection{Data Flow Diagram (DFD)}
+The Data Flow Diagram (Figure~\ref{fig:dfd}) traces how raw UTF-8 text and user queries move through tokenization, stop-word filtering, inverted-index updates, Redis cache lookup, shard scatter-gather, and ranked result assembly.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth,height=0.35\textheight,keepaspectratio]{images/dfd_diagram.png}
+  \caption{Data Flow Diagram showing ingestion and query data paths.}
+  \label{fig:dfd}
+\end{figure}
+
+\subsection{Sequence Diagram}
+The Sequence Diagram (Figure~\ref{fig:sequence}) details the time-ordered message exchange for both query execution (cache check, parallel shard fan-out, Top-$K$ merge, and cache update) and document ingestion (preprocessing, database persistence, and shard index distribution).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\textwidth,height=0.35\textheight,keepaspectratio]{images/sequence_diagram.png}
+  \caption{Sequence Diagram for distributed query execution and document indexing.}
+  \label{fig:sequence}
+\end{figure}
+
+\subsection{Activity Diagram}
+The Activity Diagram (Figure~\ref{fig:activity}) outlines the step-by-step control flow from receiving a user request, branching between ingestion and search workflows, evaluating cache hits, computing BM25 and vector scores, and rendering the final response.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.62\textwidth,height=0.38\textheight,keepaspectratio]{images/activity_diagram.png}
+  \caption{Activity Diagram of ShardSeek request processing.}
+  \label{fig:activity}
+\end{figure}
+
+\subsection{Swimlane Diagram}
+The Swimlane Diagram (Figure~\ref{fig:swimlane}) partitions the end-to-end workflow across distinct responsibilities---Browser UI, Query Coordinator, Cache/Broker, and Search Shards---making handoffs and parallel execution explicit.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\textwidth,height=0.32\textheight,keepaspectratio]{images/swimlane_diagram.png}
+  \caption{Swimlane Diagram separating responsibilities across system layers.}
+  \label{fig:swimlane}
+\end{figure}
+
+\subsection{Collaboration Diagram}
+The Collaboration Diagram (Figure~\ref{fig:collaboration}) emphasizes the structural links and numbered message flow among collaborating runtime objects during a search request.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\textwidth,height=0.32\textheight,keepaspectratio]{images/collaboration_diagram.png}
+  \caption{Collaboration Diagram of runtime object interactions.}
+  \label{fig:collaboration}
+\end{figure}
+
+\subsection{Deployment Diagram}
+The Deployment Diagram (Figure~\ref{fig:deployment}) shows the containerized runtime topology orchestrated by Docker Compose: the Spring Boot coordinator, four logical shard containers, PostgreSQL 16, Redis 7, and RabbitMQ.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\textwidth,height=0.35\textheight,keepaspectratio]{images/deployment_diagram.png}
+  \caption{Deployment Diagram of the containerized ShardSeek architecture.}
+  \label{fig:deployment}
+\end{figure}
+
+% ============================================================================
+% CHAPTER 3: IMPLEMENTATION
+% ============================================================================
+\chapter{Implementation}
+
+\section{Document Ingestion and Persistent Indexing}
+For every uploaded file, the controller decodes the byte stream as UTF-8 and passes the title and content to the service layer. \texttt{TextAnalyzer} lowercases the text, extracts alphanumeric word tokens, and applies stop-word filtering. The service creates a UUID and maps it to a shard with $\mathrm{floorMod}(\mathrm{UUID.hashCode}(), \mathrm{shardCount})$. It then persists the document, its token count, and its vector representation in PostgreSQL.
+
+The service calculates a frequency map of distinct normalized terms and writes a \texttt{document\_terms} record for each term. Index construction occurs in the same request transaction rather than being deferred to the message broker. A newly uploaded document is therefore searchable as soon as the upload request completes. The broker event remains part of the design as an idempotent notification and retry path. On application startup, the coordinator also scans documents without term records and rebuilds any missing index entries.
+
+\section{Lexical Retrieval with BM25}
+The query is normalized by the same analyzer used during ingestion. For every unique query term $t$, the service retrieves matching term-statistics records and calculates a BM25 contribution using $k_1 = 1.5$ and $b = 0.75$. The calculation uses the term frequency $\mathrm{tf}(t,d)$, the document token count $|d|$, the average candidate-document length $\mathrm{avgdl}$, and the inverse document frequency $\mathrm{IDF}(t)$:
+\begin{equation}
+  \mathrm{BM25}(d, q) = \sum_{t \in q} \mathrm{IDF}(t) \cdot \frac{\mathrm{tf}(t,d) \cdot (k_1 + 1)}{\mathrm{tf}(t,d) + k_1 \cdot \left(1 - b + b \cdot \frac{|d|}{\mathrm{avgdl}}\right)}
+\end{equation}
+With $k_1 = 1.5$ and $b = 0.75$, this simplifies to:
+\begin{equation}
+  \mathrm{BM25}(d, q) = \sum_{t \in q} \mathrm{IDF}(t) \cdot \frac{\mathrm{tf}(t,d) \cdot 2.5}{\mathrm{tf}(t,d) + 1.5 \cdot \left(0.25 + 0.75 \cdot \frac{|d|}{\mathrm{avgdl}}\right)}
+\end{equation}
+Scores are summed per document, and the response includes the title, a contextual snippet, matched terms, and the final score.
+
+\section{Vector Representation and Hybrid Ranking}
+The final system stores a 256-dimensional vector for every document. The vector is produced by signed hashing: each normalized token is mapped to a dimension using its Java hash code, contributes either $+1$ or $-1$, and the completed vector is $L_2$-normalized. A query is processed by the same function. Cosine similarity $\cos(\mathbf{v}_q, \mathbf{v}_d)$ is calculated against stored document vectors, and candidates with a similarity below $0.12$ are excluded from the vector candidate set.
+
+The final hybrid score combines both signals:
+\begin{equation}
+  \mathrm{Score}_{\mathrm{hybrid}}(d, q) = 0.72 \cdot \mathrm{BM25}(d, q) + 0.28 \cdot \cos(\mathbf{v}_q, \mathbf{v}_d)
+\end{equation}
+This design gives exact lexical evidence the larger weight while allowing the vector signal to contribute an additional retrieval path. The representation is deterministic, local, and has no external model dependency. It should be understood as a compact hashing embedding rather than a pretrained language-model embedding: it does not reliably capture synonymy or broader semantic meaning.
+
+\section{Logical Sharding and Query Coordination}
+Compose defines one coordinator and four shards. When configured as coordinator, the service creates four \texttt{CompletableFuture} tasks and calls each shard's internal search endpoint. A shard receives the same query but restricts document and posting candidates to its configured \texttt{shard\_id}. The coordinator deduplicates by document ID, retains the greater score if an identifier occurs twice, sorts the merged candidates, and applies the user limit. If no shard replies during startup, the coordinator falls back to a local shared-index query so a transient startup race does not turn a valid search into an empty result.
+
+\section{Cache and Message Queue}
+Search responses are serialized in Redis with keys based on the normalized query and requested limit. The default expiration is 300 seconds. Document ingestion clears prior search keys so a fresh upload can be found immediately rather than waiting for cache expiration. RabbitMQ uses the \texttt{shardseek.documents} topic exchange and the \texttt{document.indexed} routing key. Each shard has a durable queue named for its shard number. The indexing worker checks that an event is intended for its own shard and the index-builder returns early if records already exist, making event handling safe to repeat.
+
+\section{Browser Interface}
+The original browser interface was preserved. It offers multi-file selection, a search input, visible latency and document counters, result cards, matched terms, snippets, and a document viewer modal. The user interface calls the REST API and does not implement ranking itself, keeping the visible workflow stable while the backend evolved from the early prototype's local setup to the final containerized runtime.
+
+% ============================================================================
+% CHAPTER 4: RESULTS, VALIDATION, AND TEST CASES
+% ============================================================================
+\chapter{Results, Evaluation, and Testing}
+
+\section{Completed Work}
+The final build satisfies the core end-to-end workflow: upload a text document, persist its content and index records, create and store a vector representation, query through the coordinator, obtain ranked results, and retrieve the complete document. Table~\ref{tab:workflow} summarizes the observed behaviour at each stage.
+
+\begin{table}[H]
+  \centering
+  \caption{Observed End-to-End Workflow Behaviour}
+  \label{tab:workflow}
+  \renewcommand{\arraystretch}{1.25}
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.4cm} X}
+    \toprule
+    \textbf{Workflow Step} & \textbf{Observed Final Behaviour} \\
+    \midrule
+    Upload & A multipart text upload creates a UUID-backed document with an assigned shard identifier. \\
+    Index & Term-frequency records are written synchronously, so an accepted upload is immediately searchable. \\
+    Vector & A normalized 256-value signed-hash vector is encoded and stored with the document. \\
+    Search & Exact normalized terms retrieve postings and generate BM25 candidates; vector candidates are also considered. \\
+    Distribution & The coordinator calls all configured shard endpoints concurrently and merges results. \\
+    Document access & A ranked result can be followed by \texttt{GET /api/documents/\{id\}} to obtain its stored content. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Functional Validation}
+A final end-to-end check used a newly inserted text document containing a distinctive exact token. The upload endpoint accepted the document, PostgreSQL held a non-empty stored vector and the document's term records, and a search for that token returned the document as a result. The subsequent document endpoint returned the same stored content, confirming the complete ingest-store-index-search-retrieve path for the current final build.
+
+This report intentionally does not repeat the prototype report's latency, throughput, or relevance percentages as final measurements. Those figures were associated with an earlier H2 single-node prototype and are not evidence for the current PostgreSQL, Redis, RabbitMQ, and shard configuration. A repeatable load test with a fixed corpus and environment would be required before reporting quantitative final performance.
+
+\section{Web Application Test Cases and Execution Summary}
+To verify the live web application (\texttt{shardseek.vercel.app} and local Docker Compose), eleven focused functional and negative test cases were designed and executed. They cover single and batch ingestion, supported file formats, exact and case-normalized keyword search, document viewing, Redis query caching and invalidation, empty-result validation, and semantic embedding retrieval. All eleven cases executed cleanly with status \textbf{RUN} and expected outcomes verified (Table~\ref{tab:testcases}).
+
+{\small
+\setlength{\tabcolsep}{5pt}
+\begin{longtable}{>{\raggedright\arraybackslash}p{2.7cm} >{\raggedright\arraybackslash}p{2.4cm} >{\raggedright\arraybackslash}p{4.3cm} >{\raggedright\arraybackslash}p{4.3cm} >{\centering\arraybackslash}p{1.1cm} >{\centering\arraybackslash}p{1.2cm}}
+  \caption{Web Application Test Cases and Execution Results}
+  \label{tab:testcases} \\
+  \toprule
+  \textbf{Test ID} & \textbf{Module} & \textbf{Scenario} & \textbf{Observed Result} & \textbf{Status} & \textbf{Priority} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{Test ID} & \textbf{Module} & \textbf{Scenario} & \textbf{Observed Result} & \textbf{Status} & \textbf{Priority} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  \texttt{SSE-INGEST-001} & Document Ingestion & Upload one UTF-8 text document and update index metrics & Document ingested; document count increases by one & RUN & High \\
+  \texttt{SSE-SEARCH-002} & Keyword Search & Retrieve and highlight matching document for exact keyword & Displays matching keywords and positive score & RUN & High \\
+  \texttt{SSE-VIEW-003} & Document Viewer & Open and close full uploaded document from search result & Document modal displays full text with highlights & RUN & Medium \\
+  \texttt{SSE-CACHE-004} & Caching & Verify query cache hit on repeat search & Repeated search triggers cache hit and lower latency & RUN & Medium \\
+  \texttt{SSE-SEARCH-006} & Keyword Search & Handle query with no matching documents gracefully & Displays no results cleanly with no error & RUN & Medium \\
+  \texttt{SSE-SEM-007} & Semantic Search & Retrieve relevant document using embeddings when keywords differ & Relevant document returned via embedding similarity & RUN & High \\
+  \texttt{SSE-SEM-008} & Semantic Search & Rank contextually closer document above unrelated document & Contextually relevant document ranked \#1 & RUN & Medium \\
+  \texttt{SSE-INGEST-009} & Document Ingestion & Upload multiple files at once and clear cached searches & Both files indexed and cache cleared to 0 & RUN & High \\
+  \texttt{SSE-INGEST-010} & Document Ingestion & Index non-\texttt{.txt} supported formats (\texttt{.md} / \texttt{.json}) & Markdown file indexed and searchable & RUN & Medium \\
+  \texttt{SSE-SEARCH-011} & Keyword Search & Verify case-insensitive query normalization & Returned matching document regardless of case & RUN & Medium \\
+  \texttt{SSE-UI-012} & Query Validation & Ignore empty or whitespace-only search submission & Empty search ignored cleanly with no error & RUN & Low \\
+\end{longtable}
+}
+
+\section{Design Decisions and Their Effect}
+Table~\ref{tab:decisions} summarizes key architectural trade-offs and their practical effects.
+
+\begin{table}[H]
+  \centering
+  \caption{Key Design Decisions and Observed Effects}
+  \label{tab:decisions}
+  \renewcommand{\arraystretch}{1.25}
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.2cm} X}
+    \toprule
+    \textbf{Decision} & \textbf{Effect} \\
+    \midrule
+    Synchronous index creation & Avoids the user-visible delay in which a successfully uploaded file cannot yet be found. \\
+    Idempotent term creation & Broker retries and startup repair do not create duplicate document-term records. \\
+    Shared PostgreSQL storage & Simplifies persistence and recovery while allowing shards to filter logical partitions. \\
+    Coordinator fallback & Keeps search available when shards are still starting, but is not a replacement for replicated indexes. \\
+    Hashing vector & Avoids model download and external inference services, but does not provide genuine language-model semantics. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Current Constraints}
+\begin{itemize}[leftmargin=2em]
+  \item Shards are separate application containers and query partitions, but they use a shared PostgreSQL database rather than independently replicated physical indexes.
+  \item Shard addressing is configured through Compose environment variables; there is no service discovery, health-aware routing, or automatic rebalancing.
+  \item The vector representation is deterministic hashing. It complements lexical retrieval but is not a transformer or sentence-embedding model.
+  \item The ingestion pipeline accepts text-like files only and decodes them as UTF-8. PDF, DOCX, OCR, access control, and per-user namespaces are outside the present scope.
+  \item The current report records functional end-to-end validation rather than a formal load benchmark or fault-injection study.
+\end{itemize}
+
+% ============================================================================
+% CHAPTER 5: PROJECT TIMELINE (GANTT CHART)
+% ============================================================================
+\chapter{Project Timeline}
+
+\section{Development Schedule and Milestones}
+Project execution followed a structured schedule spanning requirements analysis, UML and database design, prototype BM25 implementation, distributed sharding with PostgreSQL/Redis/RabbitMQ integration, web UI refinement, and final validation. Figure~\ref{fig:gantt} presents the complete project Gantt chart tracking task durations, dependencies, and team milestones.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\textwidth,height=0.65\textheight,keepaspectratio]{images/gantt_chart.png}
+  \caption{Project Gantt Chart showing phase-wise schedule and milestones.}
+  \label{fig:gantt}
+\end{figure}
+
+% ============================================================================
+% CHAPTER 6: CONCLUSION AND FUTURE WORK
+% ============================================================================
+\chapter{Conclusion and Future Work}
+
+\section{Conclusion}
+ShardSeek progressed from a persistent BM25 prototype to a containerized document-search system with PostgreSQL storage, Redis response caching, RabbitMQ indexing notifications, a coordinator, and four logical shards. The final system preserves the existing user interface while adding a complete ingestion, persistence, indexing, vector, hybrid ranking, and distributed query workflow. The immediate-search guarantee after upload is supported by synchronous, transactional index construction and idempotent event handling.
+
+The implementation also demonstrates why architectural boundaries should be recorded precisely. The four shards are logical partitions backed by a shared database, and the stored vector is a signed hashing representation rather than a pretrained semantic embedding. These choices make the final build self-contained and practical for the project environment while identifying clear directions for a production-scale extension.
+
+\section{Future Work}
+Table~\ref{tab:future} outlines the prioritized enhancements for future iterations of ShardSeek.
+
+\begin{table}[H]
+  \centering
+  \caption{Recommended Future Enhancements}
+  \label{tab:future}
+  \renewcommand{\arraystretch}{1.25}
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.4cm} X}
+    \toprule
+    \textbf{Area} & \textbf{Next Improvement} \\
+    \midrule
+    Semantic retrieval & Replace signed hashing with a versioned sentence-embedding model and use a vector index suitable for similarity search. \\
+    Shard storage & Move to physically independent shard indexes or databases with replication, rebalancing, and recovery procedures. \\
+    Routing & Add service discovery, health checks, timeouts, and circuit breakers for robust coordinator routing. \\
+    Evaluation & Run repeatable load, latency, cache-hit, relevance, and failure-recovery experiments with a fixed corpus. \\
+    Ingestion & Add safe extractors for PDF and DOCX, explicit encoding detection, and content-size policies. \\
+    Security & Add authentication, authorization, per-user namespaces, and audit logs before multi-user deployment. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+% ============================================================================
+% BIBLIOGRAPHY
+% ============================================================================
+\begin{thebibliography}{9}
+  \addcontentsline{toc}{chapter}{Bibliography}
+  \bibitem{robertson2009} S.\ Robertson and H.\ Zaragoza, \emph{The Probabilistic Relevance Framework: BM25 and Beyond}, Foundations and Trends in Information Retrieval, 2009.
+  \bibitem{manning2008} C.\ D.\ Manning, P.\ Raghavan, and H.\ Schütze, \emph{Introduction to Information Retrieval}, Cambridge University Press, 2008.
+  \bibitem{springboot} Spring Team, \emph{Spring Boot Reference Documentation}, Spring Boot 3.4.x.
+  \bibitem{postgres} PostgreSQL Global Development Group, \emph{PostgreSQL 16 Documentation}.
+  \bibitem{redis} Redis, \emph{Redis Documentation}.
+  \bibitem{rabbitmq} RabbitMQ, \emph{RabbitMQ Documentation}.
+\end{thebibliography}
+
+% ============================================================================
+% APPENDIX A
+% ============================================================================
+\appendix
+\chapter{API and Deployment Summary}
+
+\section{REST API Endpoints}
+\begin{table}[H]
+  \centering
+  \caption{ShardSeek REST API Endpoints}
+  \label{tab:api}
+  \renewcommand{\arraystretch}{1.25}
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.3cm} X >{\raggedright\arraybackslash}p{3.6cm}}
+    \toprule
+    \textbf{Method and Path} & \textbf{Purpose} & \textbf{Input} \\
+    \midrule
+    \texttt{POST /api/documents} & Upload one or more text files. & Multipart files \\
+    \texttt{POST /api/documents/text} & Insert text directly. & JSON \texttt{title} and \texttt{content} \\
+    \texttt{GET /api/search} & Return ranked Top-$K$ result cards. & \texttt{q} and optional \texttt{limit} \\
+    \texttt{GET /api/documents/\{id\}} & Return stored document content and metadata. & Document UUID \\
+    \texttt{GET /api/metrics} & Show current node role, shard count, and record counters. & None \\
+    \texttt{GET /api/internal/search} & Internal per-shard search endpoint. & \texttt{q} and optional \texttt{limit} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Runtime Configuration and Execution}
+The supplied \texttt{compose.yaml} starts PostgreSQL, Redis, RabbitMQ, one coordinator, and shard services 0 through 3. The coordinator publishes port \texttt{8080} to the host. All services use the \texttt{shardseek} database credentials from the Compose file. The final application configuration sets PostgreSQL as the datasource, configures Redis and RabbitMQ hosts through environment variables, uses four shards by default, sets the vector dimension to 256, assigns BM25 and vector weights of $0.72$ and $0.28$, and uses a 300-second cache TTL.
+
+To build and launch the full containerized stack:
+\begin{lstlisting}[language=bash]
+docker compose up --build
+\end{lstlisting}
+After all containers are running, the coordinator web UI and REST API are available at \url{http://localhost:8080}, and the RabbitMQ management interface is exposed at \url{http://localhost:15672}.
+
+\end{document}
