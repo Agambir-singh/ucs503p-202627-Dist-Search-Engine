@@ -1,7 +1,7 @@
   package edu.thapar.shardseek.web;
 
 import edu.thapar.shardseek.model.*;
-import edu.thapar.shardseek.service.SearchCoordinator;
+import edu.thapar.shardseek.service.DistributedSearchService;
 import jakarta.validation.constraints.NotBlank;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -13,9 +13,9 @@ import org.springframework.web.multipart.MultipartFile;
 @RestController
 @RequestMapping("/api")
 public class SearchController {
-  private final SearchCoordinator coordinator;
+  private final DistributedSearchService coordinator;
 
-  public SearchController(SearchCoordinator coordinator) {
+  public SearchController(DistributedSearchService coordinator) {
     this.coordinator = coordinator;
   }
 
@@ -23,6 +23,12 @@ public class SearchController {
   public SearchResponse search(
       @RequestParam @NotBlank String q, @RequestParam(defaultValue = "10") int limit) {
     return coordinator.search(q, Math.min(Math.max(limit, 1), 50));
+  }
+
+  @GetMapping("/internal/search")
+  public SearchResponse searchShard(
+      @RequestParam @NotBlank String q, @RequestParam(defaultValue = "10") int limit) {
+    return coordinator.searchShard(q, Math.min(Math.max(limit, 1), 50));
   }
 
   @PostMapping(value = "/documents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

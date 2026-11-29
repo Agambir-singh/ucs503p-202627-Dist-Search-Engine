@@ -18,6 +18,13 @@ services:
   rabbitmq:
     image: rabbitmq:3-management-alpine
     ports: [15672:15672]
+  embedder:
+    build: ./embedder
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
   coordinator:
     build: .
     ports: [8080:8080]
@@ -30,13 +37,18 @@ services:
       SHARDSEEK_ROLE: coordinator
       SHARDSEEK_SHARD_COUNT: 4
       SHARDSEEK_QUEUE_ENABLED: "true"
+      SHARDSEEK_EMBEDDING_DIMENSIONS: 384
+      SHARDSEEK_EMBEDDING_URL: http://embedder:8000
+      SHARDSEEK_VECTOR_THRESHOLD: 0.33
       SHARDSEEK_SHARD_URLS: http://shard-0:8080,http://shard-1:8080,http://shard-2:8080,http://shard-3:8080
-    depends_on:
+    depends_on: &deps
       postgres: {condition: service_healthy}
       redis: {condition: service_started}
       rabbitmq: {condition: service_started}
+      embedder: {condition: service_healthy}
   shard-0:
     build: .
+    depends_on: *deps
     environment: &shard
       <<: *runtime
       SHARDSEEK_ROLE: shard
@@ -44,16 +56,19 @@ services:
       SHARDSEEK_SHARD_URLS: ""
   shard-1:
     build: .
+    depends_on: *deps
     environment:
       <<: *shard
       SHARDSEEK_SHARD_ID: 1
   shard-2:
     build: .
+    depends_on: *deps
     environment:
       <<: *shard
       SHARDSEEK_SHARD_ID: 2
   shard-3:
     build: .
+    depends_on: *deps
     environment:
       <<: *shard
       SHARDSEEK_SHARD_ID: 3

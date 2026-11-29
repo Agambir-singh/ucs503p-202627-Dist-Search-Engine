@@ -45,7 +45,7 @@ function display(response) {
   $("cards").innerHTML = response.results
     .map(
       (r, index) =>
-        `<article class="card"><div><span class="pill">LOCAL INDEX</span><span class="score">#${index + 1} · BM25 ${r.score.toFixed(3)}</span></div><h3>${esc(r.title)}</h3><p>${mark(r.snippet, r.matchedTerms)}</p><footer><span>${r.matchedTerms.length} matching term${r.matchedTerms.length === 1 ? "" : "s"}</span><button data-id="${r.documentId}">Open document →</button></footer></article>`,
+        `<article class="card"><div><span class="pill">HYBRID INDEX</span><span class="score">#${index + 1} · SCORE ${r.score.toFixed(3)}</span></div><h3>${esc(r.title)}</h3><p>${mark(r.snippet, r.matchedTerms)}</p><footer><span>${r.matchedTerms.length ? `${r.matchedTerms.length} matching term${r.matchedTerms.length === 1 ? "" : "s"}` : "semantic match"}</span><button data-id="${r.documentId}">Open document →</button></footer></article>`,
     )
     .join("");
   document

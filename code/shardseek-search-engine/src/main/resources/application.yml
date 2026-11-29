@@ -6,18 +6,33 @@ spring:
       max-file-size: 10MB
       max-request-size: 40MB
   datasource:
-    url: jdbc:h2:file:./data/shardseek;MODE=PostgreSQL;AUTO_SERVER=TRUE
-    driver-class-name: org.h2.Driver
-    username: sa
-    password:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/shardseek}
+    username: ${SPRING_DATASOURCE_USERNAME:shardseek}
+    password: ${SPRING_DATASOURCE_PASSWORD:shardseek}
   jpa:
     hibernate:
       ddl-auto: update
     open-in-view: false
-  h2:
-    console:
-      enabled: true
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+  rabbitmq:
+    host: ${SPRING_RABBITMQ_HOST:localhost}
+    port: ${SPRING_RABBITMQ_PORT:5672}
+    username: ${SPRING_RABBITMQ_USERNAME:guest}
+    password: ${SPRING_RABBITMQ_PASSWORD:guest}
 server:
   port: 8080
 shardseek:
-  cache-ttl-seconds: 300
+  role: ${SHARDSEEK_ROLE:standalone}
+  shard-id: ${SHARDSEEK_SHARD_ID:0}
+  shard-count: ${SHARDSEEK_SHARD_COUNT:4}
+  embedding-dimensions: ${SHARDSEEK_EMBEDDING_DIMENSIONS:384}
+  embedding-url: ${SHARDSEEK_EMBEDDING_URL:}
+  vector-threshold: ${SHARDSEEK_VECTOR_THRESHOLD:0.33}
+  bm25-weight: ${SHARDSEEK_BM25_WEIGHT:0.72}
+  vector-weight: ${SHARDSEEK_VECTOR_WEIGHT:0.28}
+  cache-ttl-seconds: ${SHARDSEEK_CACHE_TTL_SECONDS:300}
+  queue-enabled: ${SHARDSEEK_QUEUE_ENABLED:false}
+  shard-urls: ${SHARDSEEK_SHARD_URLS:}

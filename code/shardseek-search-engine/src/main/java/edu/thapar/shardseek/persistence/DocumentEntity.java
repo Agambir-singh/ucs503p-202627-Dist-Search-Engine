@@ -74,4 +74,5 @@ public class DocumentEntity {
   public int getShardId() { return shardId; }
   public int getTokenCount() { return tokenCount; }
   public String getEmbedding() { return embedding; }
+  public void setEmbedding(String embedding) { this.embedding = embedding; }
 }

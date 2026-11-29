@@ -12,7 +12,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /** Single-node coordinator: owns a persisted inverted index and ranks locally with BM25. */
-@Service
+@Deprecated(forRemoval = false)
 public class SearchCoordinator {
   private final TextAnalyzer analyzer;
   private final DocumentRepository documentRepository;
