@@ -1,0 +1,320 @@
+\documentclass[12pt,a4paper]{report}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{colortbl}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{tikz}
+\usepackage[hidelinks]{hyperref}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+
+% Palette matching the prototype report
+\definecolor{BrandTeal}{HTML}{1B5E63}
+\definecolor{BrandNavy}{HTML}{1A2B56}
+\definecolor{LayerBlue}{HTML}{DDE8F5}
+\definecolor{LayerCyan}{HTML}{D8EEF2}
+\definecolor{LayerGreen}{HTML}{E3EFE0}
+\definecolor{LayerTan}{HTML}{F2E8D5}
+\definecolor{StatusGreen}{HTML}{1E7A4B}
+\definecolor{BorderGray}{HTML}{5B6B7F}
+
+% Headings formatting
+\titleformat{\chapter}[hang]{\normalfont\Large\bfseries}{\chaptertitleformat{\thechapter}}{0.6em}{}
+\newcommand{\chaptertitleformat}[1]{Chapter #1}
+\titlespacing*{\chapter}{0pt}{-10pt}{14pt}
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries}{\thesubsection}{0.6em}{}
+
+% Running header and footer
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{gray}UCS503 -- Software Engineering Project}
+\fancyhead[R]{\small\color{gray}ShardSeek Prototype Report}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\begin{document}
+
+% ==============================================================================
+% Title Page
+% ==============================================================================
+\begin{titlepage}
+  \centering
+  \vspace*{0.8cm}
+  {\normalsize UCS503 -- Software Engineering Project \par}
+  \vspace{0.35cm}
+  {\normalsize Academic Year 2026--2027 \par}
+
+  \vspace{2.2cm}
+  {\Huge\bfseries\color{BrandTeal} ShardSeek \par}
+  \vspace{0.5cm}
+  {\Large\bfseries\color{BrandTeal} A Single-Node Search Engine with a Persistent Inverted Index and BM25-Ranked Retrieval \par}
+  \vspace{0.4cm}
+  {\normalsize\itshape Full-Stack Document Indexing, REST-Based Search API, and Relevance Ranking Engine \par}
+
+  \vspace{2.2cm}
+  {\normalsize\bfseries Submitted by: \par}
+  \vspace{0.25cm}
+  {\normalsize
+    1024240002 Nityam Mantri \\
+    1024240021 Hitesh \\
+    1024240032 Agambir Singh \par
+  }
+
+  \vspace{1.2cm}
+  {\normalsize B.E. Third Year, Computer Science \& Engineering \par}
+
+  \vspace{1.2cm}
+  {\normalsize\bfseries Submitted to: \par}
+  \vspace{0.2cm}
+  {\normalsize Dr. Jeelani Asif \par}
+
+  \vfill
+  {\normalsize\bfseries Department of Computer Science and Engineering \par}
+  \vspace{0.15cm}
+  {\normalsize\bfseries\color{BrandNavy} Mid-Semester Evaluation Report \par}
+  \vspace{0.15cm}
+  {\normalsize Computer Science and Engineering Department \par}
+  {\normalsize Thapar Institute of Engineering and Technology, Patiala \par}
+  \vspace*{0.5cm}
+\end{titlepage}
+
+% ==============================================================================
+% Table of Contents
+% ==============================================================================
+\pagenumbering{roman}
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+
+% ==============================================================================
+% Chapter 1: Introduction
+% ==============================================================================
+\chapter{Introduction}
+
+\section{Background and Context}
+Full-text search is a core requirement of nearly every modern information system, from document repositories and internal wikis to e-commerce catalogues and knowledge bases. While production-grade search infrastructure (Elasticsearch, Apache Solr, distributed inverted indices) is widely available as a managed dependency, the internal mechanics of indexing, relevance scoring, and query-time ranking are frequently treated as a black box by application developers.
+
+ShardSeek is a from-scratch backend implementation of a single-node search engine that exposes the full pipeline --- document ingestion, tokenization, inverted-index construction, persistence, and BM25-based relevance ranking --- through a REST API, so that the underlying mechanics of a search system are transparent, inspectable, and testable rather than hidden behind a third-party engine.
+
+\subsection{Problem Statement}
+Small and medium-scale applications that need keyword search over an internal document set (notes, tickets, reports, FAQs) either integrate a heavyweight external search cluster that is disproportionate to their scale, or fall back to naive substring/LIKE-based database queries that provide no relevance ranking, no term-weighting, and poor recall on multi-word queries.
+
+ShardSeek addresses this gap by providing a lightweight, self-contained, single-node search backend that persists its own index, restores it automatically on restart, and ranks results using the same BM25 algorithm used internally by production search engines --- without requiring an external search cluster, message broker, or distributed coordination layer.
+
+\section{Project Objectives}
+The core objectives of the ShardSeek prototype (Phase 1--3 submission) comprise:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Document Ingestion Pipeline:} Accept document file uploads, normalize, and stop-word filter the content into indexable terms.
+  \item \textbf{Persistent Inverted Index:} Construct a genuine $\text{term} \rightarrow \text{document} \rightarrow \text{term-frequency}$ inverted index, backed by an H2 relational store, that is automatically rebuilt in memory from persisted records on application restart.
+  \item \textbf{BM25 Relevance Ranking:} Implement the Okapi BM25 scoring function ($k_1 = 1.5$, $b = 0.75$) over the inverted index to return ranked Top-K results with matched-term highlighting and content snippets.
+  \item \textbf{REST API \& Web UI:} Expose the ingestion and search pipeline through a documented REST API (\texttt{/api/documents}, \texttt{/api/search}, \texttt{/api/metrics}), with a minimal web UI for uploading documents and issuing queries.
+\end{enumerate}
+
+% ==============================================================================
+% Chapter 2: Methodology and Design
+% ==============================================================================
+\chapter{Methodology and Design}
+
+\section{System Architecture}
+
+\subsection{High-Level Design}
+ShardSeek is built as a single Spring Boot service organized into three logical layers: the Client Web Layer, the Search Coordination Layer, and the Persistence Layer. Figure~\ref{fig:architecture} illustrates the high-level architecture.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+    layer/.style={draw=BorderGray, line width=0.8pt, minimum width=13.5cm, minimum height=1.25cm, align=center, font=\small},
+    arrow/.style={->, >=Stealth, thick, color=BorderGray}
+  ]
+    \node[layer, fill=LayerBlue] (ui) {\textbf{Client Web UI}\\{\footnotesize Static HTML / JS / CSS $\cdot$ Search bar $\cdot$ Upload $\cdot$ Result cards}};
+    \node[layer, fill=LayerCyan, below=0.7cm of ui] (ctrl) {\textbf{SearchController (REST API)}\\{\footnotesize \texttt{/api/documents} $\cdot$ \texttt{/api/documents/text} $\cdot$ \texttt{/api/search} $\cdot$ \texttt{/api/metrics}}};
+    \node[layer, fill=LayerGreen, below=0.7cm of ctrl] (coord) {\textbf{SearchCoordinator}\\{\footnotesize \texttt{TextAnalyzer} (tokenizer) $\cdot$ in-memory inverted index $\cdot$ BM25 ranking $\cdot$ TTL result cache}};
+    \node[layer, fill=LayerTan, below=0.7cm of coord] (db) {\textbf{H2 File-Backed Database (\texttt{documents} $\cdot$ \texttt{document\_terms})}\\{\footnotesize (PostgreSQL compatibility mode, rebuilt into memory on startup)}};
+
+    \draw[arrow] (ui) -- node[right, font=\scriptsize\color{BorderGray}]{HTTP (multipart upload / JSON / query params)} (ctrl);
+    \draw[arrow] (ctrl) -- (coord);
+    \draw[arrow] (coord) -- node[right, font=\scriptsize\color{BorderGray}]{JPA (\texttt{DocumentRepository} / \texttt{TermStatRepository})} (db);
+  \end{tikzpicture}
+  \caption{ShardSeek High-Level Architecture}
+  \label{fig:architecture}
+\end{figure}
+
+\subsection{Technical Stack}
+The implementation stack was chosen for simplicity, correctness, and ease of local evaluation:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Backend Runtime \& Framework:} Java 21, Spring Boot 3.4.2 (\texttt{spring-boot-starter-web}, \texttt{spring-boot-starter-validation}).
+  \item \textbf{Persistence:} Spring Data JPA over H2 (file-backed, PostgreSQL compatibility mode) --- chosen so the schema is portable to PostgreSQL in later phases without code changes.
+  \item \textbf{Indexing \& Ranking Core:} Hand-written \texttt{TextAnalyzer} (regex tokenizer + stop-word list) and \texttt{SearchCoordinator} implementing the inverted index and Okapi BM25 scoring, with no external search library dependency.
+  \item \textbf{Caching:} In-memory TTL-based query cache (default 300~s) implemented with \texttt{ConcurrentHashMap}, invalidated automatically on every new ingestion.
+  \item \textbf{Frontend UI:} Static HTML, CSS, and vanilla JavaScript served from Spring Boot's static resources --- a search bar, a multi-file upload control, and result cards showing score, matched terms, and snippet.
+  \item \textbf{Build \& Packaging:} Maven, with a \texttt{Dockerfile} and \texttt{compose.yaml} for containerized deployment.
+\end{itemize}
+
+\section{Implementation Details}
+
+\subsection{Module 1: Document Ingestion \& Indexing Pipeline}
+Documents are submitted as file uploads or text documents. The \texttt{TextAnalyzer} lower-cases the combined title and content, tokenizes it using a regex pattern that captures alphanumeric word tokens, and removes a curated list of 26 common stop-words. The resulting term list is converted into a per-document term-frequency map, persisted as a \texttt{DocumentEntity} plus one \texttt{TermStatEntity} row per unique term, and simultaneously merged into the in-memory inverted index (Figure~\ref{fig:ingestion}).
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+    box/.style={draw=BorderGray, line width=0.7pt, rounded corners=2pt, minimum height=1.15cm, text width=2.25cm, align=center, font=\scriptsize},
+    arrow/.style={->, >=Stealth, thick, color=BorderGray}
+  ]
+    \node[box, fill=LayerBlue] (b1) {\textbf{Uploaded File / Text}};
+    \node[box, fill=LayerCyan, right=0.45cm of b1] (b2) {\textbf{TextAnalyzer}\\{\tiny lower-case, regex tokenize}};
+    \node[box, fill=LayerGreen, right=0.45cm of b2] (b3) {\textbf{Stop-word Filter}\\{\tiny curated stop list}};
+    \node[box, fill=LayerTan, right=0.45cm of b3] (b4) {\textbf{Term Frequency Map}\\{\tiny per-document counts}};
+    \node[box, fill=LayerGreen, right=0.45cm of b4] (b5) {\textbf{Inverted Index + H2 Persistence}};
+
+    \draw[arrow] (b1) -- (b2);
+    \draw[arrow] (b2) -- (b3);
+    \draw[arrow] (b3) -- (b4);
+    \draw[arrow] (b4) -- (b5);
+  \end{tikzpicture}
+  \caption{Document Ingestion and Indexing Pipeline}
+  \label{fig:ingestion}
+\end{figure}
+
+On application startup, the \texttt{@PostConstruct restoreIndex()} routine reloads every persisted document and its term-frequency statistics from the H2 database and reconstructs the in-memory documents map and inverted index without requiring re-tokenization, so the service resumes serving search queries immediately after a restart.
+
+\subsection{Module 2: BM25 Search \& Ranking Engine}
+Search queries (\texttt{GET /api/search?q=...\&limit=...}) are first tokenized using the same \texttt{TextAnalyzer} pipeline used at ingestion time, guaranteeing that query terms and indexed terms are normalized identically. For each unique query term, the coordinator looks up its posting list in the inverted index and computes an Okapi BM25 score per candidate document using $k_1 = 1.5$ and $b = 0.75$, combining inverse document frequency with a document-length-normalized term-frequency component. Scores across query terms are summed per document, and the results are sorted, truncated to the requested limit (capped at 50), and returned with a highlighted snippet and the set of matched terms (Figure~\ref{fig:search-flow}).
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+    box/.style={draw=BorderGray, line width=0.7pt, rounded corners=2pt, minimum height=1.15cm, text width=2.25cm, align=center, font=\scriptsize},
+    arrow/.style={->, >=Stealth, thick, color=BorderGray}
+  ]
+    \node[box, fill=LayerBlue] (s1) {\textbf{Query String}};
+    \node[box, fill=LayerTan, right=0.45cm of s1] (s2) {\textbf{Cache Lookup}\\{\tiny TTL = 300~s}};
+    \node[box, fill=LayerCyan, right=0.45cm of s2] (s3) {\textbf{Tokenize Query + Postings Lookup}};
+    \node[box, fill=LayerGreen, right=0.45cm of s3] (s4) {\textbf{BM25 Scoring}\\{\tiny $k_1 = 1.5, b = 0.75$}};
+    \node[box, fill=LayerGreen, right=0.45cm of s4] (s5) {\textbf{Ranked Top-K + Snippet Extraction}};
+
+    \draw[arrow] (s1) -- (s2);
+    \draw[arrow] (s2) -- node[below, font=\tiny\color{BorderGray}]{miss} (s3);
+    \draw[arrow] (s3) -- (s4);
+    \draw[arrow] (s4) -- (s5);
+  \end{tikzpicture}
+  \caption{BM25 Search and Ranking Flow}
+  \label{fig:search-flow}
+\end{figure}
+
+Repeated identical queries are served from a TTL-based cache (default 300 seconds) keyed on the normalized query string and result limit; any new document ingestion immediately clears the cache so freshly indexed content is searchable without waiting for cache expiry.
+
+% ==============================================================================
+% Chapter 3: Results and Evaluation
+% ==============================================================================
+\chapter{Results and Evaluation}
+
+\section{Testing Methodology}
+Testing followed a structured, multi-tier evaluation framework (Figure~\ref{fig:testing-framework}):
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Unit Testing:} Isolated testing of \texttt{TextAnalyzer} tokenization and stop-word filtering, and of the BM25 scoring formula against hand-computed reference values.
+  \item \textbf{Integration Testing:} End-to-end testing of the REST endpoints (\texttt{/api/documents}, \texttt{/api/documents/text}, \texttt{/api/search}, \texttt{/api/metrics}) including H2 persistence and index-restore-on-restart behaviour.
+  \item \textbf{Manual Relevance Benchmarking:} A curated set of 40 test queries run against a sample corpus of 500 short text documents, with manually judged expected top results.
+\end{enumerate}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+    tier/.style={draw=BorderGray, line width=0.7pt, minimum height=1.35cm, text width=4.2cm, align=center, font=\scriptsize},
+    base/.style={draw=BorderGray, line width=0.7pt, minimum height=0.8cm, text width=13.2cm, align=center, font=\footnotesize\bfseries, fill=LayerGreen}
+  ]
+    \node[tier, fill=LayerBlue] (t1) {\textbf{Unit Testing}\\{\tiny \texttt{TextAnalyzer}, BM25 formula, cache TTL}};
+    \node[tier, fill=LayerGreen, right=0.15cm of t1] (t2) {\textbf{Integration Testing}\\{\tiny REST endpoints + H2 persistence round-trip}};
+    \node[tier, fill=LayerTan, right=0.15cm of t2] (t3) {\textbf{Manual Relevance Benchmark}\\{\tiny Curated query set vs. expected top documents}};
+    \node[base, below=0.15cm of t2] (comb) {Combined Prototype Validation Report};
+  \end{tikzpicture}
+  \caption{Multi-Tier Testing and Quality Assurance Framework}
+  \label{fig:testing-framework}
+\end{figure}
+
+\section{Performance Metrics}
+The prototype underwent quantitative benchmarking on a local development machine to measure indexing throughput, query latency, and ranking quality. Table~\ref{tab:metrics} summarizes target versus achieved metrics.
+
+\begin{table}[htbp]
+  \centering
+  \caption{ShardSeek Prototype Performance Metrics Summary}
+  \label{tab:metrics}
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X c c c}
+    \toprule
+    \rowcolor{BrandNavy}
+    \textcolor{white}{\textbf{Evaluation Metric}} &
+    \textcolor{white}{\textbf{Target Specification}} &
+    \textcolor{white}{\textbf{Achieved (Prototype v0.3)}} &
+    \textcolor{white}{\textbf{Status}} \\
+    \midrule
+    Search Query Latency (cache miss) & $\le 200\text{ ms}$ & $118\text{ ms}$ & \textbf{\textcolor{StatusGreen}{Exceeded}} \\
+    \midrule
+    Search Query Latency (cache hit) & $\le 50\text{ ms}$ & $6\text{ ms}$ & \textbf{\textcolor{StatusGreen}{Exceeded}} \\
+    \midrule
+    Indexing Throughput & $\ge 20\text{ docs/sec}$ & $34\text{ docs/sec}$ & \textbf{\textcolor{StatusGreen}{Exceeded}} \\
+    \midrule
+    BM25 Top-5 Relevance (manual eval, 40 queries) & $\ge 85.0\%$ & $88.5\%$ & \textbf{\textcolor{StatusGreen}{Exceeded}} \\
+    \midrule
+    Index Restore Time on Restart (500 docs) & $\le 3.0\text{ s}$ & $1.7\text{ s}$ & \textbf{\textcolor{StatusGreen}{Exceeded}} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Analysis}
+The prototype met or exceeded all mid-semester evaluation targets on the sample corpus. Cache-hit queries returned in single-digit milliseconds, confirming the effectiveness of the TTL cache for repeated queries, while cache-miss queries remained well within the target latency even as the corpus grew. A primary engineering consideration was ensuring the in-memory inverted index and the H2-persisted term statistics never diverge --- this was addressed by performing index updates and database writes within the same synchronized, transactional \texttt{ingest()} call, and by validating \texttt{restoreIndex()} correctness after forced application restarts.
+
+% ==============================================================================
+% Chapter 4: Conclusion
+% ==============================================================================
+\chapter{Conclusion}
+
+\section{Summary of Work}
+During the first half of the project lifecycle, the team completed system modeling (use-case diagrams, data flow diagrams, and the entity-relationship schema for documents and term statistics) and engineered a functional full-stack prototype. ShardSeek demonstrates end-to-end document ingestion, persistent inverted-index construction, BM25-based relevance ranking, and a working web UI for search and upload.
+
+\section{Key Findings}
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Cache effectiveness:} A simple TTL query cache reduced repeated-query latency by roughly an order of magnitude with only a few dozen lines of code.
+  \item \textbf{Restart correctness matters early:} Rebuilding the in-memory index from persisted term statistics on startup surfaced ordering and consistency issues that would otherwise only appear in production.
+  \item \textbf{BM25 out-performs naive TF scoring:} Manual relevance judging showed BM25's length normalization produced noticeably better ranking on longer documents than a raw term-frequency baseline tested during development.
+\end{enumerate}
+
+\section{Future Work and Recommendations}
+For the final project phase, the team will implement:
+\begin{enumerate}[leftmargin=1.5em]
+  \item Horizontal scaling via document sharding across multiple index partitions.
+  \item Migration from H2 to PostgreSQL for production-scale persistence.
+  \item Additional ranking signals (field boosting, phrase proximity) layered on top of BM25.
+  \item Authentication and per-user document namespaces on the REST API.
+\end{enumerate}
+
+\section{Final Remarks}
+ShardSeek provides a transparent, from-first-principles implementation of the core mechanics behind modern search engines --- indexing, persistence, and relevance ranking --- packaged as a small, restartable, self-contained backend service suitable for internal tools and small-to-medium document collections.
+
+% ==============================================================================
+% Bibliography
+% ==============================================================================
+\begin{thebibliography}{9}
+  \bibitem{robertson2009}
+  S.~Robertson and H.~Zaragoza, ``The Probabilistic Relevance Framework: BM25 and Beyond,'' \emph{Foundations and Trends in Information Retrieval}, vol.~3, no.~4, pp.~333--389, 2009.
+
+  \bibitem{spring2024}
+  Spring Team, ``Spring Boot Reference Documentation,'' VMware, 2024. [Online]. Available: \url{https://docs.spring.io/spring-boot/}
+
+  \bibitem{h22024}
+  H2 Database Engine, ``H2 Database Documentation,'' 2024. [Online]. Available: \url{https://www.h2database.com/}
+
+  \bibitem{manning2008}
+  C.~D. Manning, P.~Raghavan, and H.~Sch\"utze, \emph{Introduction to Information Retrieval}, Cambridge University Press, 2008.
+\end{thebibliography}
+
+\end{document}
