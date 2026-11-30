@@ -39,3 +39,13 @@ Project : Distributed Search Engine
 - Created the Sequence Diagram to represent interactions between system components.
 - Created the Class Diagram to represent classes, attributes, methods, and relationships.
 - Reviewed the system architecture and refined the overall workflow.
+## Week 9:
+- Implemented BM25 + 256-D vector hybrid ranking and synchronous indexing in PostgreSQL.
+- Integrated Redis caching (300s TTL, cleared on upload) and RabbitMQ idempotent shard queues.
+- Added parallel `CompletableFuture` scatter-gather coordination and Top-K merging across the 4 logical shards.
+- Prepared the sample document corpus and 9-case web application test suite (`ShardSeek_Test_Cases.xlsx`).
+
+## Week 10:
+- Verified all 9 test cases end-to-end on Docker Compose and the live web UI (`Status: RUN`).
+- Worked on the Final Implementation Report (`ShardSeek_Final_Report.tex` / `.pdf`) with all UML diagrams, equations, Gantt chart, and test results.
+- Worked on the final 6-slide project presentation (`ShardSeek_Final_Presentation.pptx` / `.pdf`).
